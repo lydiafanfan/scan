@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>黑白扫描</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="黑白扫描">
+<meta name="theme-color" content="#e7e4df">
+<style>
+/* VOICE everyday tool, quiet and quick
+   IDEA a copier's output tray: pages land on a stone desk, crisp black on white
+   PICTURE the stack of scanned pages itself; before any page, a live before/after of a photo becoming a scan
+   COLOUR stone desk ground, black ink, white paper, one copier-red accent for the shutter
+   TYPE Schibsted Grotesk + system Chinese sans
+   LAYOUT one column: title, page grid, settings; a sticky bottom bar with camera / album / PDF on every width */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#23201d);--ink:light-dark(#141210,#f1eee9);--mute:light-dark(#625c54,#a59e94);--line:light-dark(#cdc8bf,#3b3733);--acc:#d4371c;--accd:#a92a14}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:980px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-left)) 150px max(16px,env(safe-area-inset-right))}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0 18px}
+h1{font-size:clamp(32px,6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:800}
+.sub{color:var(--mute);margin:6px 0 0}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:0 16px;min-height:40px;font:inherit;font-size:15px;cursor:pointer}
+.ghost.warn{border-color:var(--acc);color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,42vw),1fr));gap:16px;align-items:end}
+.pg{position:relative;display:block;border:0;padding:0;background:#fff;cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,.08),0 8px 18px -10px rgba(0,0,0,.45);border-radius:2px;overflow:hidden}
+.pg img{display:block;width:100%;height:100%;object-fit:contain}
+.pg .no{position:absolute;left:6px;bottom:6px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;border-radius:4px;padding:1px 7px}
+.pg .wait{position:absolute;inset:0;display:grid;place-items:center;color:#8a847b;font-size:13px;background:repeating-linear-gradient(135deg,#f4f2ee 0 10px,#ebe8e2 10px 20px)}
+.pg:focus-visible,button:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.empty{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:center}
+.demo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.demo figure{margin:0}
+.demo canvas{width:100%;height:auto;display:block;border-radius:3px;box-shadow:0 10px 22px -12px rgba(0,0,0,.5)}
+.demo figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.empty h2{font-size:24px;line-height:1.2;margin:0 0 10px}
+.empty ol{padding-left:1.2em;margin:0;color:var(--mute)}
+.empty li{margin:4px 0}
+.set{margin-top:28px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 24px}
+.set h3{font-size:14px;font-weight:600;margin:0 0 8px;color:var(--mute)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;min-height:44px;cursor:pointer;padding:0 6px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:-6px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.bar{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right));z-index:5}
+.bar .in{max-width:980px;margin:0 auto;display:grid;grid-template-columns:1.3fr 1fr 1.3fr;gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:14px;font:inherit;font-weight:600;font-size:16px;border:0;cursor:pointer;user-select:none;white-space:nowrap}
+.btn svg{width:22px;height:22px;flex:none}
+.acc{background:var(--acc);color:#fff}.acc:active{background:var(--accd)}
+.dark{background:var(--ink);color:var(--bg)}
+.plain{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.vis{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.ov{position:fixed;inset:0;background:rgba(15,13,11,.96);z-index:10;display:none;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+.ov.on{display:flex}
+.ov .stage{flex:1;display:grid;place-items:center;min-height:0;position:relative}
+.ov .stage img{max-width:100%;max-height:100%;background:#fff;box-shadow:0 20px 40px -20px #000}
+.ov .cap{color:#eee;text-align:center;font-size:15px;margin:8px 0}
+.tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.tools button{min-height:48px;min-width:64px;border-radius:12px;border:0;background:#2e2a26;color:#f4f1ec;font:inherit;font-size:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 10px}
+.tools button svg{width:20px;height:20px}
+.tools .del{background:#5a1d12}
+.tools button:disabled{opacity:.35}
+.card{margin:auto;background:var(--panel);color:var(--ink);border-radius:18px;padding:24px;width:min(420px,100%);text-align:center}
+.card .big{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:6px 0}
+.card p{color:var(--mute);margin:4px 0 18px}
+.card .btn{width:100%}
+.card .ghost{margin-top:10px;width:100%;min-height:46px}
+.meter{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:16px 0 6px}
+.meter i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.cam{position:fixed;inset:0;background:#000;z-index:30;display:none;flex-direction:column}
+.cam.on{display:flex}
+.cam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .3s}
+.flash.go{opacity:.75;transition:none}
+.ctop{position:absolute;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-weight:600;font-size:17px;text-shadow:0 1px 4px #000;pointer-events:none}
+.cbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:18px max(20px,env(safe-area-inset-left)) calc(22px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-right));background:#000}
+.shutter{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:var(--acc);box-shadow:inset 0 0 0 3px #000;cursor:pointer;padding:0}
+.shutter:active{transform:scale(.9)}
+.cside{justify-self:start;background:none;border:0;color:#fff;font:inherit;font-size:14px;min-height:52px;display:flex;align-items:center;gap:8px;cursor:pointer;padding:0}
+.cside img{width:42px;height:56px;object-fit:cover;border-radius:4px;border:2px solid #fff;background:#333}
+.cside:disabled{opacity:.35}
+.cdone{justify-self:end;background:#fff;color:#000;border:0;border-radius:999px;padding:0 24px;min-height:50px;font:inherit;font-weight:700;font-size:17px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.flash{transition:none}}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:15px;display:none;align-items:center;gap:14px;z-index:20;max-width:calc(100% - 32px)}
+#toast.on{display:flex}
+#toast button{background:none;border:0;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;min-height:36px}
+@media(max-width:720px){.set{grid-template-columns:minmax(0,1fr)}.empty{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.bar .in{grid-template-columns:1.2fr 1fr 1.2fr;gap:8px}.btn{font-size:15px;gap:6px}.btn svg{width:20px;height:20px}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>黑白扫描</h1>
+      <p class="sub" id="sub">拍照或选图，自动变成黑白扫描件，合成一个 PDF</p>
+    </div>
+    <button class="ghost" id="clear" hidden>清空全部</button>
+  </header>
+
+  <section id="empty" class="empty">
+    <div class="demo">
+      <figure><canvas id="d1" width="300" height="400"></canvas><figcaption>手机拍的照片</figcaption></figure>
+      <figure><canvas id="d2" width="300" height="400"></canvas><figcaption>处理后的扫描件</figcaption></figure>
+    </div>
+    <div>
+      <h2>三步出 PDF</h2>
+      <ol>
+        <li>点下方「拍照」连续拍，每按一下快门就存一页，拍完点「完成」；也可以从相册一次选多张</li>
+        <li>点页面可以旋转、调顺序、删除</li>
+        <li>点「导出 PDF」，保存到手机</li>
+      </ol>
+      <p class="hint">左边是示例图。照片只在你的手机上处理，不会上传。</p>
+    </div>
+  </section>
+
+  <section id="grid" class="grid" aria-label="已扫描的页面"></section>
+
+  <section class="set" aria-label="设置">
+    <div>
+      <h3>效果</h3>
+      <div class="seg" id="mode">
+        <button data-v="bw">纯黑白</button><button data-v="gray">增强灰度</button>
+      </div>
+      <p class="hint">纯黑白最清爽、文件最小；有照片或印章时用灰度</p>
+    </div>
+    <div>
+      <h3>去背景力度</h3>
+      <input type="range" id="t" min="4" max="36" step="1" aria-label="去背景力度">
+      <div class="ends"><span>保留细节</span><span>背景更干净</span></div>
+    </div>
+    <div>
+      <h3>PDF 压缩</h3>
+      <div class="seg" id="size">
+        <button data-v="hi">清晰</button><button data-v="std">标准</button><button data-v="small">最小</button>
+      </div>
+      <p class="hint" id="sizehint"></p>
+    </div>
+  </section>
+</main>
+
+<input type="file" id="cam" class="vis" accept="image/*" capture="environment">
+<input type="file" id="pick" class="vis" accept="image/*" multiple>
+
+<nav class="bar">
+  <div class="in">
+    <button class="btn acc" id="shoot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>拍照</button>
+    <label class="btn plain" for="pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>相册</label>
+    <button class="btn dark" id="exp" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M12 10v7m-3-3 3 3 3-3"/></svg>导出 PDF</button>
+  </div>
+</nav>
+
+<div class="ov" id="viewer" role="dialog" aria-modal="true" aria-label="查看页面">
+  <div class="stage"><img id="vimg" alt=""></div>
+  <div class="cap" id="vcap"></div>
+  <div class="tools">
+    <button id="vl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>左转</button>
+    <button id="vr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v4h-4"/></svg>右转</button>
+    <button id="vp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 5-7 7 7 7"/></svg>前移</button>
+    <button id="vn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>后移</button>
+    <button id="vd" class="del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>删除</button>
+    <button id="vx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>完成</button>
+  </div>
+</div>
+
+<div class="ov" id="out" role="dialog" aria-modal="true" aria-label="导出 PDF">
+  <div class="card">
+    <div id="o-busy">
+      <strong>正在生成 PDF</strong>
+      <div class="meter"><i id="o-bar"></i></div>
+      <p id="o-step">准备中</p>
+    </div>
+    <div id="o-done" hidden>
+      <div>PDF 已生成</div>
+      <div class="big" id="o-size"></div>
+      <p id="o-info"></p>
+      <button class="btn acc" id="o-save">保存 PDF</button>
+      <button class="btn dark" id="o-share" hidden style="margin-top:10px">分享 / 发到微信</button>
+      <button class="ghost" id="o-close">返回继续扫描</button>
+    </div>
+  </div>
+</div>
+
+<div class="cam" id="camv" role="dialog" aria-modal="true" aria-label="连拍">
+  <video id="vid" playsinline autoplay muted></video>
+  <div class="flash" id="flash"></div>
+  <div class="ctop" id="ccount">对准文件，按红色快门，可以一直拍</div>
+  <div class="cbar">
+    <button class="cside" id="cundo" disabled><img id="cthumb" alt="" hidden><span>删上一张</span></button>
+    <button class="shutter" id="snap" aria-label="拍一张"></button>
+    <button class="cdone" id="cdone">完成</button>
+  </div>
+</div>
+
+<div id="toast" role="status"><span id="tmsg"></span><button id="tact" hidden></button></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const SIZES = {
+  hi:    {px: 2400, q: .85, hint: '约 300 dpi，适合打印'},
+  std:   {px: 1800, q: .72, hint: '约 200 dpi，清楚又不大'},
+  small: {px: 1300, q: .55, hint: '约 150 dpi，适合微信、邮件发送'}
+};
+const st = {pages: [], mode: 'bw', size: 'std', t: 14, id: 0, pdf: null, cur: -1};
+try { Object.assign(st, JSON.parse(localStorage.getItem('scan-set') || '{}')); } catch (e) {}
+const saveSet = () => { try { localStorage.setItem('scan-set', JSON.stringify({mode: st.mode, size: st.size, t: st.t})); } catch (e) {} };
+const tick = () => new Promise(r => setTimeout(r, 0));
+const kb = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+
+/* ---------- image helpers ---------- */
+function loadImg(blob) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(blob), i = new Image();
+    i.onload = () => { i._u = u; res(i); };
+    i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('decode')); };
+    i.src = u;
+  });
+}
+const release = i => i && i._u && URL.revokeObjectURL(i._u);
+function fit(img, max, rot) {
+  const iw = img.naturalWidth || img.videoWidth || img.width, ih = img.naturalHeight || img.videoHeight || img.height;
+  const k = Math.min(1, max / Math.max(iw, ih));
+  const w = Math.round(iw * k), h = Math.round(ih * k);
+  const sw = rot % 180 ? h : w, sh = rot % 180 ? w : h;
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, sw, sh);
+  x.translate(sw / 2, sh / 2); x.rotate(rot * Math.PI / 180);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(img, -w / 2, -h / 2, w, h);
+  return c;
+}
+const toBlob = (c, type, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode')), type, q));
+
+/* Local-mean (integral image) thresholding: removes shadows and paper tint, keeps ink. */
+function proc(c, mode, t) {
+  const w = c.width, h = c.height, x = c.getContext('2d', {willReadFrequently: true});
+  const d = x.getImageData(0, 0, w, h), p = d.data, n = w * h;
+  const L = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) L[i] = (p[j] * 77 + p[j + 1] * 150 + p[j + 2] * 29) >> 8;
+  const W = w + 1, I = new Uint32Array(W * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let s = 0; const r = y * w, o = (y + 1) * W, q = y * W;
+    for (let k = 0; k < w; k++) { s += L[r + k]; I[o + k + 1] = I[q + k + 1] + s; }
+  }
+  const R = Math.max(4, Math.round(Math.max(w, h) / (mode === 'bw' ? 18 : 10)));
+  /* r: small window, so only thin strokes count as ink and big dark areas (desk, shadows) turn white */
+  const r = Math.max(3, Math.round(Math.max(w, h) / 70));
+  const out = new Uint8Array(n), f = 1 - t / 100, boost = 1 + t / 160;
+  const mean = (x0, y0, x1, y1) => (I[y1 * W + x1] - I[y0 * W + x1] - I[y1 * W + x0] + I[y0 * W + x0]) / ((x1 - x0) * (y1 - y0));
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1), s0 = Math.max(0, y - r), s1 = Math.min(h, y + r + 1);
+    for (let k = 0; k < w; k++) {
+      const m = mean(Math.max(0, k - R), y0, Math.min(w, k + R + 1), y1);
+      const ms = mean(Math.max(0, k - r), s0, Math.min(w, k + r + 1), s1);
+      const i = y * w + k, v = L[i];
+      if (mode === 'bw') out[i] = (v < m * f && m - v > 10 && v < ms * .9) ? 0 : 255;
+      else { const q = Math.min(1, Math.max(v / Math.max(m, 1), (v / Math.max(ms, 1)) ** 3) * boost); out[i] = 255 * Math.pow(q, 2.2); }
+    }
+  }
+  for (let i = 0, j = 0; i < n; i++, j += 4) { p[j] = p[j + 1] = p[j + 2] = out[i]; p[j + 3] = 255; }
+  x.putImageData(d, 0, 0);
+  return out;
+}
+
+/* ---------- PDF writer (no library) ---------- */
+async function deflate(u8) {
+  const s = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+function pack1(out, w, h) {
+  const rb = (w + 7) >> 3, b = new Uint8Array(rb * h);
+  for (let y = 0; y < h; y++) { const o = y * rb, r = y * w; for (let k = 0; k < w; k++) if (out[r + k]) b[o + (k >> 3)] |= 0x80 >> (k & 7); }
+  return b;
+}
+function buildPdf(imgs) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const put = v => { const u = typeof v === 'string' ? enc.encode(v) : v; parts.push(u); len += u.length; };
+  const obj = (n, body, stream) => {
+    offs[n] = len; put(n + ' 0 obj\n' + body);
+    if (stream) { put('\nstream\n'); put(stream); put('\nendstream'); }
+    put('\nendobj\n');
+  };
+  put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  const N = imgs.length, kids = imgs.map((_, i) => (3 + 3 * i) + ' 0 R').join(' ');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${N} >>`);
+  imgs.forEach((im, i) => {
+    const pn = 3 + 3 * i, PW = 595.28, PH = +(PW * im.h / im.w).toFixed(2);
+    const cs = enc.encode(`q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`);
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${pn + 2} 0 R >> >> /Contents ${pn + 1} 0 R >>`);
+    obj(pn + 1, `<< /Length ${cs.length} >>`, cs);
+    obj(pn + 2, `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /${im.cs} /BitsPerComponent ${im.bpc} /Filter /${im.f} /Length ${im.data.length} >>`, im.data);
+  });
+  const M = 3 + 3 * N, xref = len;
+  let x = `xref\n0 ${M}\n0000000000 65535 f \n`;
+  for (let n = 1; n < M; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  put(x + `trailer\n<< /Size ${M} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type: 'application/pdf'});
+}
+
+/* ---------- storage (survives the page reloading after the camera opens) ---------- */
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('bw-scan', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('pages', {keyPath: 'id'});
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function persist() {
+  try {
+    const d = await db(), tx = d.transaction('pages', 'readwrite'), s = tx.objectStore('pages');
+    s.clear();
+    st.pages.forEach((p, i) => s.put({id: p.id, blob: p.blob, w: p.w, h: p.h, rot: p.rot, ord: i}));
+  } catch (e) {}
+}
+async function restore() {
+  try {
+    const d = await db();
+    const rows = await new Promise((res, rej) => { const r = d.transaction('pages').objectStore('pages').getAll(); r.onsuccess = () => res(r.result); r.onerror = rej; });
+    rows.sort((a, b) => a.ord - b.ord);
+    st.pages = rows.map(r => ({id: r.id, blob: r.blob, w: r.w, h: r.h, rot: r.rot || 0}));
+    st.id = rows.reduce((m, r) => Math.max(m, r.id), 0);
+  } catch (e) {}
+}
+
+/* ---------- pages ---------- */
+async function addFiles(files) {
+  let bad = 0;
+  for (const f of files) {
+    try {
+      const img = await loadImg(f), c = fit(img, 2400, 0); release(img);
+      const blob = await toBlob(c, 'image/jpeg', .9);
+      st.pages.push({id: ++st.id, blob, w: c.width, h: c.height, rot: 0});
+      render(); await tick();
+    } catch (e) { bad++; }
+  }
+  if (bad) toast(bad + ' 张图片读不出来，请换成 JPG 或 PNG');
+  persist(); pump();
+}
+const keyOf = p => st.mode + '|' + st.t + '|' + p.rot;
+let busy = false;
+async function pump() {
+  if (busy) return; busy = true;
+  try {
+    for (;;) {
+      const p = st.pages.find(p => p.thKey !== keyOf(p));
+      if (!p) break;
+      const k = keyOf(p);
+      try {
+        const img = await loadImg(p.blob), c = fit(img, 560, p.rot); release(img);
+        proc(c, st.mode, st.t);
+        const b = await toBlob(c, 'image/jpeg', .82);
+        if (p.th) URL.revokeObjectURL(p.th);
+        p.th = URL.createObjectURL(b);
+      } catch (e) {}
+      p.thKey = k; paint(p); await tick();
+    }
+  } finally { busy = false; }
+}
+function paint(p) {
+  const el = document.querySelector(`.pg[data-id="${p.id}"]`);
+  if (!el) return;
+  let im = el.querySelector('img');
+  if (p.th) { if (!im) { im = new Image(); im.alt = ''; el.prepend(im); } im.src = p.th; el.querySelector('.wait')?.remove(); }
+}
+function render() {
+  const n = st.pages.length;
+  $('#empty').hidden = n > 0; $('#clear').hidden = n === 0; $('#exp').disabled = n === 0;
+  $('#sub').textContent = n ? `共 ${n} 页 · 点页面可旋转、排序、删除` : '拍照或选图，自动变成黑白扫描件，合成一个 PDF';
+  $('#grid').innerHTML = st.pages.map((p, i) => {
+    const ar = p.rot % 180 ? `${p.h}/${p.w}` : `${p.w}/${p.h}`;
+    return `<button class="pg" data-id="${p.id}" style="aspect-ratio:${ar}" aria-label="第 ${i + 1} 页">` +
+      (p.th && p.thKey === keyOf(p) ? `<img src="${p.th}" alt="">` : (p.th ? `<img src="${p.th}" alt="">` : '<span class="wait">处理中</span>')) +
+      `<span class="no">${i + 1}</span></button>`;
+  }).join('');
+}
+
+/* ---------- viewer ---------- */
+let vtok = 0;
+async function openView(i) {
+  st.cur = i; const p = st.pages[i]; if (!p) return closeView();
+  $('#viewer').classList.add('on');
+  $('#vcap').textContent = `第 ${i + 1} / ${st.pages.length} 页`;
+  $('#vp').disabled = i === 0; $('#vn').disabled = i === st.pages.length - 1;
+  const vi = $('#vimg'); if (p.th) vi.src = p.th;
+  const tok = ++vtok;
+  try {
+    const img = await loadImg(p.blob), c = fit(img, 1500, p.rot); release(img);
+    proc(c, st.mode, st.t);
+    const b = await toBlob(c, 'image/jpeg', .88);
+    if (tok !== vtok) return;
+    if (vi._u) URL.revokeObjectURL(vi._u);
+    vi._u = URL.createObjectURL(b); vi.src = vi._u;
+  } catch (e) {}
+}
+function closeView() { $('#viewer').classList.remove('on'); st.cur = -1; vtok++; }
+function rot(d) { const p = st.pages[st.cur]; p.rot = (p.rot + d + 360) % 360; render(); persist(); pump(); openView(st.cur); }
+function move(d) {
+  const i = st.cur, j = i + d; if (j < 0 || j >= st.pages.length) return;
+  [st.pages[i], st.pages[j]] = [st.pages[j], st.pages[i]]; render(); persist(); openView(j);
+}
+function del() {
+  const i = st.cur, [p] = st.pages.splice(i, 1);
+  render(); persist(); closeView();
+  toast(`已删除第 ${i + 1} 页`, '撤销', () => { st.pages.splice(i, 0, p); render(); persist(); });
+}
+
+/* ---------- export ---------- */
+async function exportPdf() {
+  const n = st.pages.length; if (!n) return;
+  const S = SIZES[st.size], flate = st.mode === 'bw' && 'CompressionStream' in window;
+  $('#out').classList.add('on'); $('#o-busy').hidden = false; $('#o-done').hidden = true;
+  const bar = $('#o-bar'), step = $('#o-step'); bar.style.width = '0';
+  const imgs = [];
+  try {
+    for (let i = 0; i < n; i++) {
+      step.textContent = `处理第 ${i + 1} / ${n} 页`; await tick();
+      const p = st.pages[i], img = await loadImg(p.blob), c = fit(img, S.px, p.rot); release(img);
+      const out = proc(c, st.mode, st.t);
+      if (flate) imgs.push({w: c.width, h: c.height, cs: 'DeviceGray', bpc: 1, f: 'FlateDecode', data: await deflate(pack1(out, c.width, c.height))});
+      else imgs.push({w: c.width, h: c.height, cs: 'DeviceRGB', bpc: 8, f: 'DCTDecode', data: new Uint8Array(await (await toBlob(c, 'image/jpeg', S.q)).arrayBuffer())});
+      c.width = c.height = 1;
+      bar.style.width = ((i + 1) / n * 100) + '%';
+    }
+    st.pdf = buildPdf(imgs);
+    $('#o-size').textContent = kb(st.pdf.size);
+    $('#o-info').textContent = `${n} 页 · 平均每页 ${kb(st.pdf.size / n)} · ${st.mode === 'bw' ? '纯黑白' : '增强灰度'}`;
+    $('#o-busy').hidden = true; $('#o-done').hidden = false;
+    try { $('#o-share').hidden = !(navigator.canShare && navigator.canShare({files: [pdfFile()]})); } catch (e) { $('#o-share').hidden = true; } $('#o-save').disabled = false;
+  } catch (e) {
+    $('#out').classList.remove('on'); toast('生成失败，试试把压缩调到「最小」再导出');
+  }
+}
+function fname() {
+  const d = new Date(), z = v => String(v).padStart(2, '0');
+  return `扫描_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}.pdf`;
+}
+async function savePdf() {
+  if (!st.pdf) return;
+  const name = fname();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(st.pdf); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast('已开始下载：' + name);
+}
+
+/* ---------- toast ---------- */
+let tt;
+function toast(msg, act, fn) {
+  $('#tmsg').textContent = msg; const b = $('#tact');
+  b.hidden = !act; b.textContent = act || ''; b.onclick = () => { fn && fn(); $('#toast').classList.remove('on'); };
+  $('#toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('#toast').classList.remove('on'), act ? 6000 : 3200);
+}
+
+/* ---------- settings ---------- */
+function syncSet() {
+  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === st.mode));
+  document.querySelectorAll('#size button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === st.size));
+  $('#t').value = st.t; $('#sizehint').textContent = SIZES[st.size].hint;
+}
+let dt;
+$('#mode').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; st.mode = v; syncSet(); saveSet(); pump(); demo(); });
+$('#size').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; st.size = v; syncSet(); saveSet(); });
+$('#t').addEventListener('input', e => { st.t = +e.target.value; saveSet(); clearTimeout(dt); dt = setTimeout(() => { pump(); demo(); }, 180); });
+
+/* ---------- events ---------- */
+/* ---------- continuous camera ---------- */
+let stream = null, camIds = [], chain = Promise.resolve(), cthumbUrl = null;
+const sysCam = () => $('#cam').click();
+async function openCam() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return sysCam();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 3840}, height: {ideal: 2160}}});
+  } catch (e) {
+    toast('没能打开连拍相机（可能没给相机权限）', '用系统相机', sysCam);
+    return;
+  }
+  camIds = []; updCam();
+  const v = $('#vid'); v.srcObject = stream; $('#camv').classList.add('on');
+  try { await v.play(); } catch (e) {}
+}
+function updCam() {
+  const n = camIds.length;
+  $('#ccount').textContent = n ? `已拍 ${n} 张 · 继续拍，或点「完成」` : '对准文件，按红色快门，可以一直拍';
+  $('#cundo').disabled = !n; $('#cthumb').hidden = !n;
+}
+function snap() {
+  const v = $('#vid'); if (!stream || !v.videoWidth) return;
+  const c = fit(v, 2400, 0);
+  const fl = $('#flash'); fl.classList.add('go'); requestAnimationFrame(() => requestAnimationFrame(() => fl.classList.remove('go')));
+  try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
+  const p = {id: ++st.id, blob: null, w: c.width, h: c.height, rot: 0};
+  camIds.push(p.id); updCam();
+  chain = chain.then(async () => {
+    try {
+      p.blob = await toBlob(c, 'image/jpeg', .9);
+      if (!camIds.includes(p.id)) return;
+      st.pages.push(p); render(); persist();
+      if (cthumbUrl) URL.revokeObjectURL(cthumbUrl);
+      cthumbUrl = URL.createObjectURL(p.blob); $('#cthumb').src = cthumbUrl;
+    } catch (e) { camIds = camIds.filter(i => i !== p.id); updCam(); toast('这一张没存上，请再拍一次'); }
+  });
+}
+async function undoShot() {
+  await chain;
+  const id = camIds.pop(); if (id == null) return;
+  st.pages = st.pages.filter(p => p.id !== id); render(); persist(); updCam();
+  const last = st.pages.find(p => p.id === camIds[camIds.length - 1]);
+  if (last) { if (cthumbUrl) URL.revokeObjectURL(cthumbUrl); cthumbUrl = URL.createObjectURL(last.blob); $('#cthumb').src = cthumbUrl; }
+}
+async function closeCam() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; $('#vid').srcObject = null; $('#camv').classList.remove('on');
+  await chain; persist(); pump();
+  if (camIds.length) toast(`这次连拍了 ${camIds.length} 张`);
+}
+$('#shoot').onclick = openCam;
+$('#snap').onclick = snap;
+$('#cundo').onclick = undoShot;
+$('#cdone').onclick = closeCam;
+
+$('#cam').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addFiles(f); });
+$('#pick').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addFiles(f); });
+$('#grid').addEventListener('click', e => { const b = e.target.closest('.pg'); if (b) openView(st.pages.findIndex(p => p.id === +b.dataset.id)); });
+$('#vl').onclick = () => rot(-90); $('#vr').onclick = () => rot(90);
+$('#vp').onclick = () => move(-1); $('#vn').onclick = () => move(1);
+$('#vd').onclick = del; $('#vx').onclick = closeView;
+$('#exp').onclick = exportPdf; $('#o-save').onclick = savePdf;
+function pdfFile() { return new File([st.pdf], fname(), {type: 'application/pdf'}); }
+async function sharePdf() {
+  if (!st.pdf) return;
+  try { await navigator.share({files: [pdfFile()], title: fname()}); }
+  catch (e) { if (e && e.name !== 'AbortError') toast('分享没有成功，请用「保存 PDF」'); }
+}
+$('#o-share').onclick = sharePdf;
+$('#o-close').onclick = () => $('#out').classList.remove('on');
+let armed = 0;
+$('#clear').onclick = e => {
+  if (Date.now() - armed > 3000) { armed = Date.now(); e.target.textContent = '再点一次确认清空'; e.target.classList.add('warn');
+    setTimeout(() => { e.target.textContent = '清空全部'; e.target.classList.remove('warn'); }, 3000); return; }
+  armed = 0; st.pages = []; render(); persist(); e.target.textContent = '清空全部'; e.target.classList.remove('warn');
+};
+document.addEventListener('keydown', e => {
+  if (stream) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); snap(); } if (e.key === 'Escape') closeCam(); return; }
+  if (st.cur < 0) return;
+  if (e.key === 'Escape') closeView();
+  if (e.key === 'ArrowLeft' && st.cur > 0) openView(st.cur - 1);
+  if (e.key === 'ArrowRight' && st.cur < st.pages.length - 1) openView(st.cur + 1);
+});
+
+/* ---------- demo: a fake phone photo of a page, then the same pipeline ---------- */
+function demoPhoto() {
+  const c = document.createElement('canvas'); c.width = 600; c.height = 800;
+  const x = c.getContext('2d');
+  let g = x.createLinearGradient(0, 0, 600, 800); g.addColorStop(0, '#7a6452'); g.addColorStop(1, '#3b2f27');
+  x.fillStyle = g; x.fillRect(0, 0, 600, 800);
+  x.save(); x.translate(300, 410); x.rotate(-.035);
+  g = x.createLinearGradient(-260, -350, 260, 350); g.addColorStop(0, '#f5f1e8'); g.addColorStop(.55, '#ddd6c8'); g.addColorStop(1, '#a8a091');
+  x.fillStyle = g; x.fillRect(-250, -350, 500, 700);
+  g = x.createRadialGradient(170, 260, 10, 170, 260, 330); g.addColorStop(0, 'rgba(40,30,20,.38)'); g.addColorStop(1, 'rgba(40,30,20,0)');
+  x.fillStyle = g; x.fillRect(-250, -350, 500, 700);
+  x.fillStyle = '#2b2a33'; x.font = '700 34px "PingFang SC","Noto Sans SC",sans-serif'; x.fillText('会议记录', -205, -270);
+  x.font = '20px "PingFang SC","Noto Sans SC",sans-serif';
+  const L = ['时间：12 月 7 日 下午 3 点', '一、样品进度', '  打版已完成，周五前寄出', '二、面料与辅料', '  主布 3 色，各 20 米', '  拉链、纽扣下周到货', '三、待办', '  核对尺码表与报价', '  确认交期并回复客户', '', '签字：__________'];
+  L.forEach((s, i) => x.fillText(s, -205, -205 + i * 42));
+  x.strokeStyle = '#2b2a33'; x.lineWidth = 2; x.beginPath(); x.moveTo(-205, -250); x.lineTo(205, -250); x.stroke();
+  x.restore();
+  return c;
+}
+const base = demoPhoto();
+function demo() {
+  if (st.pages.length) return;
+  const a = $('#d1'), b = $('#d2');
+  a.getContext('2d').drawImage(base, 0, 0, 300, 400);
+  const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.getContext('2d').drawImage(base, 0, 0);
+  proc(c, st.mode, st.t);
+  b.getContext('2d').drawImage(c, 0, 0, 300, 400);
+}
+
+syncSet(); render(); demo();
+restore().then(() => { if (st.pages.length) { render(); pump(); } });
+}
+</script>
+</body>
+</html>
