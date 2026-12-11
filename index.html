@@ -59,8 +59,9 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0}
 .plain{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 .btn:disabled{opacity:.4;cursor:default}
 .vis{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.ov{position:fixed;inset:0;background:rgba(15,13,11,.96);z-index:10;display:none;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+.ov{position:fixed;inset:0;background:#0f0d0b;z-index:10;display:none;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
 .ov.on{display:flex}
+#out{background:rgba(15,13,11,.72)}
 .ov .stage{flex:1;display:grid;place-items:center;min-height:0;position:relative}
 .ov .stage img{max-width:100%;max-height:100%;background:#fff;box-shadow:0 20px 40px -20px #000}
 .ov .cap{color:#eee;text-align:center;font-size:15px;margin:8px 0}
@@ -90,6 +91,14 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0}
 .cside:disabled{opacity:.35}
 .cdone{justify-self:end;background:#fff;color:#000;border:0;border-radius:999px;padding:0 24px;min-height:50px;font:inherit;font-weight:700;font-size:17px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.flash{transition:none}}
+.cwrap{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+.cwrap img{display:block;width:100%;height:100%;pointer-events:none}
+.cwrap svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.cwrap polygon{fill:rgba(255,90,60,.16);stroke:#ff5a3c;stroke-width:2.5;vector-effect:non-scaling-stroke}
+.hd{position:absolute;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;touch-action:none;cursor:grab}
+.hd::after{content:'';position:absolute;inset:12px;border-radius:50%;background:#fff;border:3px solid #ff5a3c;box-shadow:0 1px 5px rgba(0,0,0,.7)}
+.hd.act::after{inset:6px;background:rgba(255,255,255,.35)}
+.tools .ok{background:var(--acc)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:15px;display:none;align-items:center;gap:14px;z-index:20;max-width:calc(100% - 32px)}
 #toast.on{display:flex}
 #toast button{background:none;border:0;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;min-height:36px}
@@ -111,13 +120,13 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0}
   <section id="empty" class="empty">
     <div class="demo">
       <figure><canvas id="d1" width="300" height="400"></canvas><figcaption>手机拍的照片</figcaption></figure>
-      <figure><canvas id="d2" width="300" height="400"></canvas><figcaption>处理后的扫描件</figcaption></figure>
+      <figure><canvas id="d2" width="300" height="400"></canvas><figcaption>自动裁边、拉正后的扫描件</figcaption></figure>
     </div>
     <div>
       <h2>三步出 PDF</h2>
       <ol>
         <li>点下方「拍照」连续拍，每按一下快门就存一页，拍完点「完成」；也可以从相册一次选多张</li>
-        <li>点页面可以旋转、调顺序、删除</li>
+        <li>会自动找到纸的边缘并拉正；认得不准时点页面里的「裁边」拖四个角</li>
         <li>点「导出 PDF」，保存到手机</li>
       </ol>
       <p class="hint">左边是示例图。照片只在你的手机上处理，不会上传。</p>
@@ -168,6 +177,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0}
     <button id="vr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v4h-4"/></svg>右转</button>
     <button id="vp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 5-7 7 7 7"/></svg>前移</button>
     <button id="vn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg>后移</button>
+    <button id="vc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v16h16M2 6h16v16"/></svg>裁边</button>
     <button id="vd" class="del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>删除</button>
     <button id="vx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>完成</button>
   </div>
@@ -188,6 +198,23 @@ input[type=range]{width:100%;accent-color:var(--acc);height:44px;margin:0}
       <button class="btn dark" id="o-share" hidden style="margin-top:10px">分享 / 发到微信</button>
       <button class="ghost" id="o-close">返回继续扫描</button>
     </div>
+  </div>
+</div>
+
+<div class="ov" id="crop" role="dialog" aria-modal="true" aria-label="裁边">
+  <div class="stage" id="cstage">
+    <div class="cwrap" id="cwrap">
+      <img id="cimg" alt="">
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><polygon id="cpoly"/></svg>
+      <div class="hd" data-i="0"></div><div class="hd" data-i="1"></div><div class="hd" data-i="2"></div><div class="hd" data-i="3"></div>
+    </div>
+  </div>
+  <div class="cap">拖动四个圆点，对准纸的四个角</div>
+  <div class="tools">
+    <button id="cauto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.5"/></svg>自动识别</button>
+    <button id="cfull"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16"/></svg>整张</button>
+    <button id="cno"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>取消</button>
+    <button id="cok" class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg>确定</button>
   </div>
 </div>
 
@@ -242,6 +269,170 @@ function fit(img, max, rot) {
   return c;
 }
 const toBlob = (c, type, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode')), type, q));
+const FULL = [[0, 0], [1, 0], [1, 1], [0, 1]];
+const isFull = q => !q || q.every((pt, i) => Math.abs(pt[0] - FULL[i][0]) < .005 && Math.abs(pt[1] - FULL[i][1]) < .005);
+
+/* Find the sheet of paper: the largest bright region (Otsu), its convex hull, simplified to 4 corners.
+   Returns corners as fractions of width/height in order TL, TR, BR, BL, or null when unsure. */
+function detectQuad(src) {
+  const c = fit(src, 360, 0), w = c.width, h = c.height, n = w * h;
+  const d = c.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, w, h).data;
+  let L = new Float32Array(n), T = new Float32Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) L[i] = d[j] * .3 + d[j + 1] * .59 + d[j + 2] * .11;
+  const R = 3;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0, k = 0;
+      for (let t = -R; t <= R; t++) { const xx = x + t; if (xx >= 0 && xx < w) { s += L[y * w + xx]; k++; } }
+      T[y * w + x] = s / k;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0, k = 0;
+      for (let t = -R; t <= R; t++) { const yy = y + t; if (yy >= 0 && yy < h) { s += T[yy * w + x]; k++; } }
+      L[y * w + x] = s / k;
+    }
+  }
+  const hist = new Float64Array(256);
+  for (let i = 0; i < n; i++) hist[L[i] | 0]++;
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sB = 0, wB = 0, best = -1, th = 128;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t]; if (!wB) continue; const wF = n - wB; if (!wF) break;
+    sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2;
+    if (v > best) { best = v; th = t; }
+  }
+  const lab = new Int32Array(n), stack = new Int32Array(n);
+  let cur = 0, bestLab = 0, bestSize = 0;
+  for (let i = 0; i < n; i++) {
+    if (lab[i] || L[i] <= th) continue;
+    cur++; let sp = 0, size = 0; stack[sp++] = i; lab[i] = cur;
+    while (sp) {
+      const q = stack[--sp], x = q % w; size++;
+      if (x > 0 && !lab[q - 1] && L[q - 1] > th) { lab[q - 1] = cur; stack[sp++] = q - 1; }
+      if (x < w - 1 && !lab[q + 1] && L[q + 1] > th) { lab[q + 1] = cur; stack[sp++] = q + 1; }
+      if (q >= w && !lab[q - w] && L[q - w] > th) { lab[q - w] = cur; stack[sp++] = q - w; }
+      if (q < n - w && !lab[q + w] && L[q + w] > th) { lab[q + w] = cur; stack[sp++] = q + w; }
+    }
+    if (size > bestSize) { bestSize = size; bestLab = cur; }
+  }
+  if (bestSize < n * .12) return null;
+  const pts = []; let x0 = w, x1 = 0, y0 = h, y1 = 0;
+  for (let y = 0; y < h; y++) {
+    let a = -1, b = -1;
+    for (let x = 0; x < w; x++) if (lab[y * w + x] === bestLab) { if (a < 0) a = x; b = x; }
+    if (a >= 0) { pts.push([a, y], [b + 1, y]); x0 = Math.min(x0, a); x1 = Math.max(x1, b + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
+  }
+  if ((x1 - x0) > w * .97 && (y1 - y0) > h * .97) return null;
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], hi = [];
+  for (const p of pts) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (hi.length > 1 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+  let hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+  if (hull.length < 4) return null;
+  const tri = (a, b, c2) => Math.abs(cross(a, b, c2)) / 2;
+  const simplify = (poly, k) => {
+    poly = poly.slice();
+    while (poly.length > k) {
+      let mi = 0, mv = Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const v = tri(poly[(i - 1 + poly.length) % poly.length], poly[i], poly[(i + 1) % poly.length]);
+        if (v < mv) { mv = v; mi = i; }
+      }
+      poly.splice(mi, 1);
+    }
+    return poly;
+  };
+  const polyArea = poly => Math.abs(poly.reduce((s2, p, i) => { const q2 = poly[(i + 1) % poly.length]; return s2 + p[0] * q2[1] - q2[0] * p[1]; }, 0)) / 2;
+  const hullArea = polyArea(hull);
+  /* Corners hidden in shadow get cut off the bright region. Rebuild them: of every choice of
+     4 sides of the outline, keep the smallest quadrilateral (sides extended and intersected)
+     that still contains the whole region. */
+  let quadPts = null, bestA = Infinity;
+  const poly = simplify(hull, 10), m = poly.length;
+  const meet = (e1, e2) => {
+    const [x1, y1] = e1[0], [x2, y2] = e1[1], [x3, y3] = e2[0], [x4, y4] = e2[1];
+    const den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+    if (Math.abs(den) < 1e-6) return null;
+    const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den;
+    return [x1 + t * (x2 - x1), y1 + t * (y2 - y1)];
+  };
+  const edge = i => [poly[i], poly[(i + 1) % m]];
+  if (m >= 4) for (let a = 0; a < m; a++) for (let b = a + 1; b < m; b++) for (let c3 = b + 1; c3 < m; c3++) for (let d3 = c3 + 1; d3 < m; d3++) {
+    const E = [a, b, c3, d3].map(edge), cand = E.map((ed, k) => meet(ed, E[(k + 1) % 4]));
+    if (!cand.every(pt => pt && pt[0] > -w * .1 && pt[0] < w * 1.1 && pt[1] > -h * .1 && pt[1] < h * 1.1)) continue;
+    const sg = Math.sign(cross(cand[0], cand[1], cand[2]));
+    if (!sg || cand.some((pt, k) => Math.sign(cross(pt, cand[(k + 1) % 4], cand[(k + 2) % 4])) !== sg)) continue;
+    const inside = poly.every(pt => cand.every((q1, k) => {
+      const q2 = cand[(k + 1) % 4], cr = cross(q1, q2, pt) * sg;
+      return cr >= -2 * Math.hypot(q2[0] - q1[0], q2[1] - q1[1]);
+    }));
+    if (!inside) continue;
+    const ar = polyArea(cand);
+    if (ar < bestA) { bestA = ar; quadPts = cand; }
+  }
+  if (quadPts && bestA > hullArea * 1.3) quadPts = null;
+  hull = quadPts || simplify(hull, 4);
+  const area = polyArea(hull);
+  if (area < n * .12 || bestSize < area * .75) return null;
+  const cx = hull.reduce((s2, p) => s2 + p[0], 0) / 4, cy = hull.reduce((s2, p) => s2 + p[1], 0) / 4;
+  hull.sort((p, q) => Math.atan2(p[1] - cy, p[0] - cx) - Math.atan2(q[1] - cy, q[0] - cx));
+  let tl = 0; hull.forEach((p, i) => { if (p[0] + p[1] < hull[tl][0] + hull[tl][1]) tl = i; });
+  hull = hull.slice(tl).concat(hull.slice(0, tl));
+  /* pull each corner 1% toward the centre so no sliver of desk survives at the edge */
+  const q = hull.map(p => [Math.min(1, Math.max(0, (p[0] + (cx - p[0]) * .01) / w)), Math.min(1, Math.max(0, (p[1] + (cy - p[1]) * .01) / h))]);
+  return isFull(q) ? null : q;
+}
+
+/* Perspective-correct the quad into an upright rectangle (grey output; proc() makes it black/white). */
+function warp(src, quad, max) {
+  const sw = src.width, sh = src.height;
+  const P = quad.map(p => [p[0] * sw, p[1] * sh]);
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let W = (dist(P[0], P[1]) + dist(P[3], P[2])) / 2, H = (dist(P[0], P[3]) + dist(P[1], P[2])) / 2;
+  const k = Math.min(1, max / Math.max(W, H)); W = Math.max(1, Math.round(W * k)); H = Math.max(1, Math.round(H * k));
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = P;
+  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+  let a, b, c, dd, e, f, g = 0, hh = 0;
+  if (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9) { a = x1 - x0; b = x3 - x0; c = x0; dd = y1 - y0; e = y3 - y0; f = y0; }
+  else {
+    const den = dx1 * dy2 - dx2 * dy1;
+    g = (dx3 * dy2 - dx2 * dy3) / den; hh = (dx1 * dy3 - dx3 * dy1) / den;
+    a = x1 - x0 + g * x1; b = x3 - x0 + hh * x3; c = x0; dd = y1 - y0 + g * y1; e = y3 - y0 + hh * y3; f = y0;
+  }
+  const sd = src.getContext('2d', {willReadFrequently: true}).getImageData(0, 0, sw, sh).data;
+  const L = new Uint8Array(sw * sh);
+  for (let i = 0, j = 0; i < L.length; i++, j += 4) L[i] = (sd[j] * 77 + sd[j + 1] * 150 + sd[j + 2] * 29) >> 8;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const ox = out.getContext('2d'), od = ox.createImageData(W, H), o = od.data;
+  for (let y = 0; y < H; y++) {
+    const v = (y + .5) / H;
+    for (let x = 0; x < W; x++) {
+      const u = (x + .5) / W, z = g * u + hh * v + 1;
+      let X = (a * u + b * v + c) / z - .5, Y = (dd * u + e * v + f) / z - .5;
+      X = Math.min(sw - 1.001, Math.max(0, X)); Y = Math.min(sh - 1.001, Math.max(0, Y));
+      const xi = X | 0, yi = Y | 0, fx = X - xi, fy = Y - yi, i0 = yi * sw + xi;
+      const val = (L[i0] * (1 - fx) + L[i0 + 1] * fx) * (1 - fy) + (L[i0 + sw] * (1 - fx) + L[i0 + sw + 1] * fx) * fy;
+      const j = (y * W + x) * 4; o[j] = o[j + 1] = o[j + 2] = val; o[j + 3] = 255;
+    }
+  }
+  ox.putImageData(od, 0, 0);
+  return out;
+}
+function rotC(c, rot) {
+  if (!rot) return c;
+  const o = document.createElement('canvas'); o.width = rot % 180 ? c.height : c.width; o.height = rot % 180 ? c.width : c.height;
+  const x = o.getContext('2d'); x.translate(o.width / 2, o.height / 2); x.rotate(rot * Math.PI / 180); x.drawImage(c, -c.width / 2, -c.height / 2);
+  return o;
+}
+/* A page as a canvas: cropped + straightened if it has corners, then rotated. */
+async function pageCanvas(p, max) {
+  const img = await loadImg(p.blob);
+  try {
+    if (isFull(p.quad)) return fit(img, max, p.rot);
+    return rotC(warp(fit(img, Math.round(max * 1.25), 0), p.quad, max), p.rot);
+  } finally { release(img); }
+}
 
 /* Local-mean (integral image) thresholding: removes shadows and paper tint, keeps ink. */
 function proc(c, mode, t) {
@@ -324,7 +515,7 @@ async function persist() {
   try {
     const d = await db(), tx = d.transaction('pages', 'readwrite'), s = tx.objectStore('pages');
     s.clear();
-    st.pages.forEach((p, i) => s.put({id: p.id, blob: p.blob, w: p.w, h: p.h, rot: p.rot, ord: i}));
+    st.pages.forEach((p, i) => s.put({id: p.id, blob: p.blob, w: p.w, h: p.h, rot: p.rot, quad: p.quad || null, ord: i}));
   } catch (e) {}
 }
 async function restore() {
@@ -332,7 +523,7 @@ async function restore() {
     const d = await db();
     const rows = await new Promise((res, rej) => { const r = d.transaction('pages').objectStore('pages').getAll(); r.onsuccess = () => res(r.result); r.onerror = rej; });
     rows.sort((a, b) => a.ord - b.ord);
-    st.pages = rows.map(r => ({id: r.id, blob: r.blob, w: r.w, h: r.h, rot: r.rot || 0}));
+    st.pages = rows.map(r => ({id: r.id, blob: r.blob, w: r.w, h: r.h, rot: r.rot || 0, quad: r.quad || null}));
     st.id = rows.reduce((m, r) => Math.max(m, r.id), 0);
   } catch (e) {}
 }
@@ -343,15 +534,16 @@ async function addFiles(files) {
   for (const f of files) {
     try {
       const img = await loadImg(f), c = fit(img, 2400, 0); release(img);
+      let quad = null; try { quad = detectQuad(c); } catch (e) {}
       const blob = await toBlob(c, 'image/jpeg', .9);
-      st.pages.push({id: ++st.id, blob, w: c.width, h: c.height, rot: 0});
+      st.pages.push({id: ++st.id, blob, w: c.width, h: c.height, rot: 0, quad});
       render(); await tick();
     } catch (e) { bad++; }
   }
   if (bad) toast(bad + ' 张图片读不出来，请换成 JPG 或 PNG');
   persist(); pump();
 }
-const keyOf = p => st.mode + '|' + st.t + '|' + p.rot;
+const keyOf = p => st.mode + '|' + st.t + '|' + p.rot + '|' + (isFull(p.quad) ? '' : p.quad.map(q => q.map(v => v.toFixed(3)).join(',')).join(';'));
 let busy = false;
 async function pump() {
   if (busy) return; busy = true;
@@ -361,7 +553,7 @@ async function pump() {
       if (!p) break;
       const k = keyOf(p);
       try {
-        const img = await loadImg(p.blob), c = fit(img, 560, p.rot); release(img);
+        const c = await pageCanvas(p, 560);
         proc(c, st.mode, st.t);
         const b = await toBlob(c, 'image/jpeg', .82);
         if (p.th) URL.revokeObjectURL(p.th);
@@ -399,7 +591,7 @@ async function openView(i) {
   const vi = $('#vimg'); if (p.th) vi.src = p.th;
   const tok = ++vtok;
   try {
-    const img = await loadImg(p.blob), c = fit(img, 1500, p.rot); release(img);
+    const c = await pageCanvas(p, 1500);
     proc(c, st.mode, st.t);
     const b = await toBlob(c, 'image/jpeg', .88);
     if (tok !== vtok) return;
@@ -429,7 +621,7 @@ async function exportPdf() {
   try {
     for (let i = 0; i < n; i++) {
       step.textContent = `处理第 ${i + 1} / ${n} 页`; await tick();
-      const p = st.pages[i], img = await loadImg(p.blob), c = fit(img, S.px, p.rot); release(img);
+      const p = st.pages[i], c = await pageCanvas(p, S.px);
       const out = proc(c, st.mode, st.t);
       if (flate) imgs.push({w: c.width, h: c.height, cs: 'DeviceGray', bpc: 1, f: 'FlateDecode', data: await deflate(pack1(out, c.width, c.height))});
       else imgs.push({w: c.width, h: c.height, cs: 'DeviceRGB', bpc: 8, f: 'DCTDecode', data: new Uint8Array(await (await toBlob(c, 'image/jpeg', S.q)).arrayBuffer())});
@@ -503,10 +695,11 @@ function snap() {
   const c = fit(v, 2400, 0);
   const fl = $('#flash'); fl.classList.add('go'); requestAnimationFrame(() => requestAnimationFrame(() => fl.classList.remove('go')));
   try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
-  const p = {id: ++st.id, blob: null, w: c.width, h: c.height, rot: 0};
+  const p = {id: ++st.id, blob: null, w: c.width, h: c.height, rot: 0, quad: null};
   camIds.push(p.id); updCam();
   chain = chain.then(async () => {
     try {
+      try { p.quad = detectQuad(c); } catch (e) {}
       p.blob = await toBlob(c, 'image/jpeg', .9);
       if (!camIds.includes(p.id)) return;
       st.pages.push(p); render(); persist();
@@ -539,6 +732,60 @@ $('#grid').addEventListener('click', e => { const b = e.target.closest('.pg'); i
 $('#vl').onclick = () => rot(-90); $('#vr').onclick = () => rot(90);
 $('#vp').onclick = () => move(-1); $('#vn').onclick = () => move(1);
 $('#vd').onclick = del; $('#vx').onclick = closeView;
+
+/* ---------- crop editor ---------- */
+let cq = null, cpage = null, cact = -1, cimgUrl = null;
+async function openCrop() {
+  cpage = st.pages[st.cur]; if (!cpage) return;
+  cq = (isFull(cpage.quad) ? FULL : cpage.quad).map(pt => pt.slice());
+  const im = $('#cimg');
+  if (cimgUrl) URL.revokeObjectURL(cimgUrl);
+  cimgUrl = URL.createObjectURL(cpage.blob);
+  await new Promise(r => { im.onload = r; im.onerror = r; im.src = cimgUrl; });
+  $('#crop').classList.add('on'); sizeCrop(); drawCrop();
+}
+function sizeCrop() {
+  if (!cpage) return;
+  const r = $('#cstage').getBoundingClientRect(), ar = cpage.w / cpage.h;
+  let W = r.width - 40, H = W / ar;
+  if (H > r.height - 40) { H = r.height - 40; W = H * ar; }
+  $('#cwrap').style.width = Math.max(50, W) + 'px'; $('#cwrap').style.height = Math.max(50, H) + 'px';
+}
+function drawCrop() {
+  document.querySelectorAll('#cwrap .hd').forEach((el, i) => { el.style.left = cq[i][0] * 100 + '%'; el.style.top = cq[i][1] * 100 + '%'; el.classList.toggle('act', i === cact); });
+  $('#cpoly').setAttribute('points', cq.map(pt => pt[0] * 1000 + ',' + pt[1] * 1000).join(' '));
+}
+function closeCrop() { $('#crop').classList.remove('on'); cpage = null; cact = -1; }
+$('#cwrap').addEventListener('pointerdown', e => {
+  const r = $('#cwrap').getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  let bi = -1, bd = Infinity;
+  cq.forEach((pt, i) => { const dd = Math.hypot((pt[0] - x) * r.width, (pt[1] - y) * r.height); if (dd < bd) { bd = dd; bi = i; } });
+  if (bd > 60) return;
+  cact = bi; e.preventDefault(); $('#cwrap').setPointerCapture(e.pointerId); drawCrop();
+});
+$('#cwrap').addEventListener('pointermove', e => {
+  if (cact < 0) return;
+  const r = $('#cwrap').getBoundingClientRect();
+  cq[cact] = [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+  drawCrop();
+});
+const endDrag = () => { if (cact >= 0) { cact = -1; drawCrop(); } };
+$('#cwrap').addEventListener('pointerup', endDrag);
+$('#cwrap').addEventListener('pointercancel', endDrag);
+$('#cauto').onclick = () => {
+  let q = null; try { q = detectQuad($('#cimg')); } catch (e) {}
+  if (q) { cq = q; drawCrop(); } else toast('没认出纸的边，请手动拖四个角');
+};
+$('#cfull').onclick = () => { cq = FULL.map(pt => pt.slice()); drawCrop(); };
+$('#cno').onclick = closeCrop;
+$('#cok').onclick = () => {
+  const p = cpage, i = st.pages.indexOf(p); if (!p) return closeCrop();
+  p.quad = isFull(cq) ? null : cq.map(pt => pt.slice());
+  closeCrop(); render(); persist(); pump();
+  if (i >= 0) openView(i);
+};
+$('#vc').onclick = openCrop;
+window.addEventListener('resize', () => { if (cpage) { sizeCrop(); drawCrop(); } });
 $('#exp').onclick = exportPdf; $('#o-save').onclick = savePdf;
 function pdfFile() { return new File([st.pdf], fname(), {type: 'application/pdf'}); }
 async function sharePdf() {
@@ -556,6 +803,7 @@ $('#clear').onclick = e => {
 };
 document.addEventListener('keydown', e => {
   if (stream) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); snap(); } if (e.key === 'Escape') closeCam(); return; }
+  if (cpage) { if (e.key === 'Escape') closeCrop(); return; }
   if (st.cur < 0) return;
   if (e.key === 'Escape') closeView();
   if (e.key === 'ArrowLeft' && st.cur > 0) openView(st.cur - 1);
@@ -586,9 +834,12 @@ function demo() {
   if (st.pages.length) return;
   const a = $('#d1'), b = $('#d2');
   a.getContext('2d').drawImage(base, 0, 0, 300, 400);
-  const c = document.createElement('canvas'); c.width = 600; c.height = 800; c.getContext('2d').drawImage(base, 0, 0);
+  let c = document.createElement('canvas'); c.width = 600; c.height = 800; c.getContext('2d').drawImage(base, 0, 0);
+  let q = null; try { q = detectQuad(base); } catch (e) {}
+  if (q) c = warp(c, q, 800);
   proc(c, st.mode, st.t);
-  b.getContext('2d').drawImage(c, 0, 0, 300, 400);
+  const bx = b.getContext('2d'), k = Math.min(300 / c.width, 400 / c.height), dw = c.width * k, dh = c.height * k;
+  bx.fillStyle = '#fff'; bx.fillRect(0, 0, 300, 400); bx.drawImage(c, (300 - dw) / 2, (400 - dh) / 2, dw, dh);
 }
 
 syncSet(); render(); demo();
